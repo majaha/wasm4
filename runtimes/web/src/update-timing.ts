@@ -117,7 +117,7 @@ function onVsync(vsyncTime: number) {
 // setTimeout() is used over setInterval() because setInterval rounds down 16.66ms to 16ms and some browsers
 // run setInterval late whereas others try to keep it at the correct frequency on average. Overall, careful use
 // of setTimeout() gives better control of timing.
-let target = performance.now();
+let target = 0;
 function onTimer() {
     let now = performance.now();
 
@@ -144,8 +144,8 @@ function onTimer() {
     updateTimingMode = {
         vsyncMode: false,
         // Calling setTimeout before doUpdate means that the browser clamping the timeout to a minimum of 4ms
-        // isn't a problem. Otherwise, we would get slowdown at high load, when update ends less than 4ms before
-        // the start of the next frame.
+        // isn't a problem. If we called it after, we would get slowdown at high load, when update ends less
+        // than 4ms before the start of the next frame.
         timerID: setTimeout(onTimer, target-now)
     };
 
