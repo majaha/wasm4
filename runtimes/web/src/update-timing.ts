@@ -3,16 +3,38 @@ export function callAt60Hz(callback: (interFrameTime: number | null) => void) {
         throw new Error("can only have one update function");
     }
     _callback = callback;
-    requestAnimationFrame(onVsync);
+    // requestAnimationFrame(onVsync);
+    onTimer();
 }
 
 let _callback: ((interFrameTime: number | null) => void) | undefined;
 
 let previousFrameStartTime: number | null = null;
+let count = 0;
+let bigCountStart = performance.now();
+let maxFrameTime = 0;
+let minFrameTime = 10000000;
+
 function doUpdate() {
     let frameStartTime = performance.now();
     let interFrameTime = previousFrameStartTime === null ? null : frameStartTime - previousFrameStartTime;
+    let m = performance.mark("frame start");
     _callback!(interFrameTime);
+    (window as any).frameDuration = performance.measure("frame duration", "frame start").duration;
+    if (previousFrameStartTime) {
+        performance.measure("inter frame time", {start: previousFrameStartTime, end: frameStartTime});
+    }
+    (window as any).interFrameTime = interFrameTime;
+    // console.log(interFrameTime, updateTimingMode.vsyncMode);
+    count++;
+    maxFrameTime = Math.max(maxFrameTime, interFrameTime!);
+    if (count == 600) {
+        console.log("10s fps", 600*1000/(performance.now() - bigCountStart));
+        count = 0;
+        bigCountStart = performance.now();
+        console.log("max interframe time", maxFrameTime);
+        maxFrameTime = 0;
+    }
     previousFrameStartTime = frameStartTime;
 }
 
@@ -53,8 +75,9 @@ function onVsync(vsyncTime: number) {
 
     if (previousVsyncTime !== null) {
         let vsyncInterval = (vsyncTime - previousVsyncTime);
-        const a = 0.3;
+        const a = 0.01;
         smoothedVsyncInterval = (1-a)*smoothedVsyncInterval + a*vsyncInterval;
+        (window as any).smoothRAFps = 1000/smoothedVsyncInterval;
     }
     previousVsyncTime = vsyncTime;
 
@@ -62,7 +85,7 @@ function onVsync(vsyncTime: number) {
     let framerateRatio = idealIntervalMs / smoothedVsyncInterval;
     let roundedFramerateRatio = Math.round(framerateRatio);
     let fractionalFramerateRatio = framerateRatio % 1;
-    if (roundedFramerateRatio >= 1 && (fractionalFramerateRatio < 0.01 || fractionalFramerateRatio > 0.99)) {
+    if (false) {//roundedFramerateRatio >= 1 && (fractionalFramerateRatio < 0.01 || fractionalFramerateRatio > 0.99)) {
         // The framerate is near to a multiple of 60, so we go to (or stay in) Vsync mode, and do an update.
 
         // In case requestAnimationFrame callbacks suddenly stop happening as often or stop altogether
@@ -72,6 +95,8 @@ function onVsync(vsyncTime: number) {
         if (updateTimingMode.vsyncMode) {
             clearTimeout(updateTimingMode.vsyncTimeoutID);
         } else {
+            performance.mark("switching to vsync");
+            console.log("switching to vsync");
             clearTimeout(updateTimingMode.timerID);
         }
 
@@ -90,6 +115,8 @@ function onVsync(vsyncTime: number) {
         // We need to be able to handle going to either a lower vsync rate like 30 per second,
         // or a higher one like 90 per second.
         if (updateTimingMode.vsyncMode) {
+            performance.mark("switching to timer");
+            console.log("switching to timer");
             clearTimeout(updateTimingMode.vsyncTimeoutID);
 
             let timeout;
@@ -122,24 +149,35 @@ function onTimer() {
     let now = performance.now();
 
     if (updateTimingMode.vsyncMode) {
+        performance.mark("vsync timeout");
+        console.log("switching to timer TIMEOUT");
         // The vsync timeout has triggered.
         target = now;
+    }
+
+    let targetOvershoot = now - target;
+    let framesToDo = Math.max(Math.floor(targetOvershoot / idealIntervalMs), 0) + 1;
+    (window as any).framesToDo = framesToDo;
+    if (framesToDo != 1) {
+        console.log("Frames to do", framesToDo);
     }
 
     // If it's been too long since our target time, don't try to catch up on lost time and frames.
     // Just accept that there was lag and continue at normal pace from now.
     // For this reason, the value chosen for this should be only just large enough to absorb timer jitter.
     // I've chosen a conservatively large value of 16.6 milliseconds.
-    if (now - target > idealIntervalMs) {
-        target = now + idealIntervalMs;
-    } else {
-        // By setting a target that increases at 60 fps and aiming next frame for it, various timer
-        // innaccuracies are corrected for and averaged out, including: the jitter added to performance.now()
-        // for security purposes, intrinsic lateness of setTimeout() callbacks, setTimeout() only taking
-        // an integer number of milliseconds and removing any fractional part (1000/60 = 16.666ms becomes 16ms
-        // on major browsers, which corresponds to 62.5 updates per second, a noticable speedup).
-        target += idealIntervalMs;
+    if (framesToDo > 2) { // Doesn't this make the game paint at half rate when over the update time budget
+        console.log("resetting");
+        framesToDo = 2;
+        target = now;
     }
+    
+    // By setting a target that increases at 60 fps and aiming next frame for it, various timer
+    // innaccuracies are corrected for and averaged out, including: the jitter added to performance.now()
+    // for security purposes, intrinsic lateness of setTimeout() callbacks, setTimeout() only taking
+    // an integer number of milliseconds and removing any fractional part (1000/60 = 16.666ms becomes 16ms
+    // on major browsers, which corresponds to 62.5 updates per second, a noticable speedup).
+    target += framesToDo * idealIntervalMs;
 
     updateTimingMode = {
         vsyncMode: false,
@@ -149,5 +187,8 @@ function onTimer() {
         timerID: setTimeout(onTimer, target-now)
     };
 
-    doUpdate();
+    for (let i=0; i<framesToDo; i++) {
+        doUpdate();
+    }
+    // console.log("timer given time", target-now);
 }
