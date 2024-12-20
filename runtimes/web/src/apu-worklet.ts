@@ -198,6 +198,7 @@ class APUProcessor extends AudioWorkletProcessor {
     }
 
     process (_inputs: Float32Array[][] | null, [[ outputLeft, outputRight ]]: Float32Array[][], _parameters: Record<string, Float32Array> | null) {
+        this.port.postMessage("process called");
         for (let ii = 0, frames = outputLeft.length; ii < frames; ++ii, ++this.time) {
             let mixLeft = 0, mixRight = 0;
 

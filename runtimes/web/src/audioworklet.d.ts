@@ -37,3 +37,5 @@ declare function registerProcessor(
     name: string,
     processorCtor: AudioWorkletProcessorConstructor,
 ): void;
+
+declare var port: MessagePort;

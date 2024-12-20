@@ -31,6 +31,35 @@ export class APU {
                 outputChannelCount: [2],
             });
             this.processorPort = workletNode.port;
+            let previousTime = performance.now();
+            let myarray = new Array();
+            let count = 0;
+            this.processorPort.onmessage = (ev) => {
+                // let starting = audioCtx.currentTime;
+                // let start_time = performance.now();
+                // let fooarray = new Array();
+                // fooarray.push(starting);
+                // while (performance.now() < start_time + 12) {
+                //     fooarray.push(audioCtx.currentTime);
+                // }
+                // let ending = audioCtx.currentTime;
+                // if (starting != ending) {
+                //     console.log("audio time changed!");
+                //     console.log(fooarray);
+                // }
+                if (count == 200) {
+                    count = 0;
+                    // console.log(myarray);
+                    myarray = new Array();
+                }
+                count += 1;
+
+                let now = performance.now();
+                let diff = now - previousTime;
+                myarray.push(diff);
+                (window as any).audioInterval = ev;
+                previousTime = now;
+            }
             workletNode.connect(audioCtx.destination);
 
         } catch (error) {
