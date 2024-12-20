@@ -126,20 +126,30 @@ function onTimer() {
         target = now;
     }
 
+    let targetOvershoot = now - target;
+
+    // On some browsers, it may not be possible for timers to fire as often as 60 timers per second.
+    // Being able to perform more than one update per timer callback means that we can still run the
+    // game at full speed, even if the screen isn't painted as often.
+    // For example, on Firefox for Windows as of 2024, if the Windows all-process global timer interval
+    // is currently set high, we may only see timer callbacks every ~20ms. You can check the global timer
+    // resolution state using the Clockres utility from Sysinternals. You may need to restart your PC to
+    // convince it to reset to a high interval value.
+    let framesToDo = Math.max(Math.ceil(targetOvershoot / idealIntervalMs), 1);
+
     // If it's been too long since our target time, don't try to catch up on lost time and frames.
     // Just accept that there was lag and continue at normal pace from now.
-    // For this reason, the value chosen for this should be only just large enough to absorb timer jitter.
-    // I've chosen a conservatively large value of 16.6 milliseconds.
-    if (now - target > idealIntervalMs) {
-        target = now + idealIntervalMs;
-    } else {
-        // By setting a target that increases at 60 fps and aiming next frame for it, various timer
-        // innaccuracies are corrected for and averaged out, including: the jitter added to performance.now()
-        // for security purposes, intrinsic lateness of setTimeout() callbacks, setTimeout() only taking
-        // an integer number of milliseconds and removing any fractional part (1000/60 = 16.666ms becomes 16ms
-        // on major browsers, which corresponds to 62.5 updates per second, a noticable speedup).
-        target += idealIntervalMs;
+    if (framesToDo > 2) {
+        framesToDo = 2;
+        target = now;
     }
+    
+    // By setting a target that increases at 60 fps and aiming next frame for it, various timer
+    // innaccuracies are corrected for and averaged out, including: the jitter added to performance.now()
+    // for security purposes, intrinsic lateness of setTimeout() callbacks, setTimeout() only taking
+    // an integer number of milliseconds and removing any fractional part (1000/60 = 16.666ms becomes 16ms
+    // on major browsers, which corresponds to 62.5 updates per second, a noticable speedup).
+    target += framesToDo * idealIntervalMs;
 
     updateTimingMode = {
         vsyncMode: false,
@@ -149,5 +159,7 @@ function onTimer() {
         timerID: setTimeout(onTimer, target-now)
     };
 
-    doUpdate();
+    for (let i=0; i<framesToDo; i++) {
+        doUpdate();
+    }
 }
