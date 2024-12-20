@@ -77,7 +77,7 @@ function onVsync(vsyncTime: number) {
 
         updateTimingMode = {
             vsyncMode: true,
-            vsyncTimeoutID: setTimeout(onTimer, 1.2*idealIntervalMs),
+            vsyncTimeoutID: setTimeout(onTimer, 2*idealIntervalMs),
         }
 
         vsyncDividerCounter++;
@@ -140,7 +140,7 @@ function onTimer() {
     // If it's been too long since our target time, don't try to catch up on lost time and frames.
     // Just accept that there was lag and continue at normal pace from now.
     if (framesToDo > 2) {
-        framesToDo = 2;
+        framesToDo = 1;
         target = now;
     }
     
